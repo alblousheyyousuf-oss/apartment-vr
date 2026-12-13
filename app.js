@@ -26,7 +26,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0e0d0c);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 400);
 const rig = new THREE.Group();
-const VERSION = 4;
+const VERSION = 5;
 let fakeXR = false;                                  // test harness: behave as in VR with the camera as the tracked head
 const inXR = () => renderer.xr.isPresenting || fakeXR;
 rig.add(camera);
@@ -303,7 +303,7 @@ function goSpot(i) {
     rig.position.set(s.pos[0], s.pos[1], s.pos[2]); rig.rotation.set(0, 0, 0);
     yaw = yawFor(s.yaw); pitch = -0.05; camera.rotation.set(pitch, yaw, 0, 'YXZ');
   }
-  vel.set(0, 0);
+  vel.set(0, 0); turnVel = 0;
   [...spotsEl.children].forEach((b, j) => b.classList.toggle('on', j === spotIdx));
   $('#room').textContent = s.name;
 }
@@ -333,6 +333,9 @@ function showLabel(text) {
 // left/right turns 30 degrees. Trigger: point at the floor and release to jump there. A/X next room, B/Y previous.
 const UP = new THREE.Vector3(0, 1, 0), DOWN = new THREE.Vector3(0, -1, 0);
 const WALK_SPEED = 1.6, STICK_DEAD = 0.18, BODY_R = 0.22, STEP_UP = 0.3;
+const TURN_SPEED = THREE.MathUtils.degToRad(90);     // smooth turn at full stick, per second
+let smoothTurn = true, turnVel = 0;
+try { if (localStorage.getItem('apt-turn') === 'snap') smoothTurn = false; } catch (e) {}
 const PROBE_H = [0.25, 0.6, 1.0, 1.45];             // obstacle probes above the floor: low furniture, tables, walls
 const PROBE_A = [0, 0.45, -0.45];                    // straight ahead and to both sides, so corners are not clipped
 const raycaster = new THREE.Raycaster(); raycaster.firstHitOnly = true;
@@ -437,7 +440,7 @@ function stick(v) {                                   // dead zone and a gentle 
   if (a < STICK_DEAD) return 0;
   return Math.sign(v) * Math.pow(Math.min(1, (a - STICK_DEAD) / (1 - STICK_DEAD)), 1.5);
 }
-function snapTurn(ang) {
+function turnBy(ang) {
   if (inXR()) {
     camera.getWorldPosition(head);
     rig.position.sub(head).applyAxisAngle(UP, ang).add(head);
@@ -500,24 +503,36 @@ function updateControllers(dt) {
     u.line.material.color.set(p ? 0xd9b27c : 0x8a8178);
   }
   const pads = simPads || readPads();
-  let ix = 0, iy = 0;
+  let ix = 0, iy = 0, tr = 0;
   for (const p of pads) {
     const x = stick(p.axes[0]), y = -stick(p.axes[1]);
     const st = p.c ? p.c.userData : p;
     if (p.hand === 'left') { ix += x; iy += y; }
     else {
       iy += y;                                       // right stick forward/back walks as well
-      if (Math.abs(p.axes[0]) > 0.7 && st.turnReady !== false) { st.turnReady = false; snapTurn(-Math.sign(p.axes[0]) * Math.PI / 6); }
+      if (smoothTurn) tr += x;
+      else if (Math.abs(p.axes[0]) > 0.7 && st.turnReady !== false) { st.turnReady = false; turnBy(-Math.sign(p.axes[0]) * Math.PI / 6); }
       else if (Math.abs(p.axes[0]) < 0.3) st.turnReady = true;
     }
     const prev = st.btn || [false, false, false];
     if (p.a && !prev[0]) goSpot(spotIdx + 1);
     if (p.b && !prev[1]) goSpot(spotIdx - 1);
-    if (p.click && !prev[2]) { dbg3d.visible = !dbg3d.visible; dbgT = 0; }     // press a stick: diagnostics on/off
+    if (p.click && !prev[2]) {
+      if (p.hand === 'left') { dbg3d.visible = !dbg3d.visible; dbgT = 0; }      // left stick press: diagnostics
+      else {                                                                      // right stick press: turning style
+        smoothTurn = !smoothTurn; turnVel = 0; st.turnReady = true;
+        try { localStorage.setItem('apt-turn', smoothTurn ? 'smooth' : 'snap'); } catch (e) {}
+        showLabel(smoothTurn ? 'دوران سلس' : 'دوران بخطوات 30°');
+      }
+    }
     st.btn = [p.a, p.b, !!p.click];
   }
   const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; }
   diag.ix = ix; diag.iy = iy;
+  // smooth turn: angular speed follows the stick with a short ease, so starts and stops are soft
+  const tgt = -Math.max(-1, Math.min(1, tr)) * TURN_SPEED;
+  turnVel += (tgt - turnVel) * (1 - Math.exp(-dt / 0.12));
+  if (Math.abs(turnVel) > 0.002) turnBy(turnVel * dt); else turnVel = 0;
   walk(dt, ix, iy);
   if (dbg3d.visible && (dbgT -= dt) <= 0) { dbgT = 0.2; drawDiag(pads); }
 }
@@ -534,7 +549,7 @@ function drawDiag(pads) {
   c.fillStyle = '#b8f28c'; c.font = '30px monospace'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.direction = 'ltr';
   camera.getWorldPosition(head);
   const f = (v) => (v >= 0 ? '+' : '') + v.toFixed(2);
-  const lines = ['v' + VERSION + '  controllers: ' + pads.length + '  zone: ' + S.zones[zoneNow < 0 ? 0 : zoneNow].name,
+  const lines = ['v' + VERSION + '  controllers: ' + pads.length + '  zone: ' + S.zones[zoneNow < 0 ? 0 : zoneNow].name + '  turn: ' + (smoothTurn ? 'smooth' : 'snap'),
     ...pads.map((p) => p.hand + '  stick ' + f(p.axes[0]) + ' ' + f(p.axes[1]) + '  A/X ' + (+p.a) + ' B/Y ' + (+p.b) + '  axes ' + p.n + ' ' + (p.map || '-')),
     'head ' + f(head.x) + ' ' + f(-head.z) + '  floor ' + f(rig.position.y),
     'input ' + f(diag.ix) + ' ' + f(diag.iy) + '  obstacle ' + (diag.d === Infinity ? 'none' : diag.d.toFixed(2)) + '  step ' + diag.go.toFixed(3) + '  ' + diag.note];
@@ -555,11 +570,11 @@ function showHelp() {
   c.fillStyle = '#f3efe8'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl';
   c.font = '600 46px "IBM Plex Sans Arabic", system-ui, sans-serif';
   c.fillText('العصا اليسار: امشِ في الاتجاه اللي تشوفه', 512, 70);
-  c.fillText('العصا اليمين: يمين ويسار للدوران', 512, 140);
+  c.fillText('العصا اليمين: يمين ويسار للدوران السلس', 512, 140);
   c.font = '500 40px "IBM Plex Sans Arabic", system-ui, sans-serif'; c.fillStyle = '#d9b27c';
   c.fillText('الزناد: انتقال سريع  ·  A / X: الغرفة التالية', 512, 210);
   c.font = '400 28px "IBM Plex Sans Arabic", system-ui, sans-serif'; c.fillStyle = '#a59d92';
-  c.fillText('نسخة ' + VERSION + '  ·  اضغط العصا لفحص الكنترولر', 512, 262);
+  c.fillText('نسخة ' + VERSION + '  ·  اضغط العصا اليمين للدوران بخطوات  ·  اليسار لفحص الكنترولر', 512, 262);
   helpTex.needsUpdate = true; help3d.visible = true; helpT = 9;
 }
 
