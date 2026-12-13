@@ -26,6 +26,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0e0d0c);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 400);
 const rig = new THREE.Group();
+let fakeXR = false;                                  // test harness: behave as in VR with the camera as the tracked head
+const inXR = () => renderer.xr.isPresenting || fakeXR;
 rig.add(camera);
 scene.add(rig);
 camera.position.set(0, 1.6, 0);
@@ -267,8 +269,7 @@ function zoneAt(p) {
 }
 function adapt(dt) {
   if (lockExposure) return;
-  const cam = renderer.xr.isPresenting ? renderer.xr.getCamera() : camera;
-  cam.getWorldPosition(head);
+  camera.getWorldPosition(head);
   const zi = zoneAt(head);
   if (zi !== zoneNow) { zoneNow = zi; $('#room').textContent = ''; }
   const z = S.zones[zi];
@@ -289,14 +290,12 @@ let yaw = 0, pitch = 0;
 function goSpot(i) {
   spotIdx = (i + S.spots.length) % S.spots.length;
   const s = S.spots[spotIdx];
-  if (renderer.xr.isPresenting) {
-    const xrCam = renderer.xr.getCamera();
-    xrCam.getWorldPosition(head);
-    const hq = new THREE.Quaternion(); xrCam.getWorldQuaternion(hq);
+  if (inXR()) {
+    const hq = new THREE.Quaternion(); camera.getWorldQuaternion(hq);
     const he = new THREE.Euler().setFromQuaternion(hq, 'YXZ');
     rig.rotation.y += yawFor(s.yaw) - he.y;
     rig.updateMatrixWorld(true);
-    xrCam.getWorldPosition(head);
+    camera.getWorldPosition(head);
     rig.position.x += s.pos[0] - head.x; rig.position.z += s.pos[2] - head.z; rig.position.y = s.pos[1];
     showLabel(s.name);
   } else {
@@ -379,10 +378,9 @@ function obstacle(x, z, floor, dx, dz, reach) {    // nearest obstacle distance 
 }
 const vel = new THREE.Vector2();
 const fwdV = new THREE.Vector3(), headQ = new THREE.Quaternion();
-function headObject() { return renderer.xr.isPresenting ? renderer.xr.getCamera() : camera; }
 // move the body by (mx, mz) in world space, stopping BODY_R short of obstacles and sliding along them
 function moveBody(mx, mz) {
-  const h = headObject(); h.getWorldPosition(head);
+  camera.getWorldPosition(head);
   let floor = navY(head.x, head.z, rig.position.y);
   if (floor === null) floor = rig.position.y;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -420,7 +418,7 @@ function moveBody(mx, mz) {
   rig.position.y += ((floor === null ? rig.position.y : floor) - rig.position.y) * k;
 }
 function walk(dt, ix, iy) {                          // ix: right (+), iy: forward (+), both -1..1
-  headObject().getWorldQuaternion(headQ);
+  camera.getWorldQuaternion(headQ);
   fwdV.set(0, 0, -1).applyQuaternion(headQ); fwdV.y = 0;
   if (fwdV.lengthSq() < 1e-6) fwdV.set(0, 0, -1);
   fwdV.normalize();
@@ -436,11 +434,16 @@ function stick(v) {                                   // dead zone and a gentle 
   return Math.sign(v) * Math.pow(Math.min(1, (a - STICK_DEAD) / (1 - STICK_DEAD)), 1.5);
 }
 function snapTurn(ang) {
-  if (renderer.xr.isPresenting) {
-    const xrCam = renderer.xr.getCamera(); xrCam.getWorldPosition(head);
+  if (inXR()) {
+    camera.getWorldPosition(head);
     rig.position.sub(head).applyAxisAngle(UP, ang).add(head);
     rig.rotation.y += ang;
   } else { yaw += ang; camera.rotation.set(pitch, yaw, 0, 'YXZ'); }
+}
+function teleportTo(t) {                             // put the head (not the play-space centre) on the target
+  camera.getWorldPosition(head);
+  rig.position.x += t.x - head.x; rig.position.z += t.z - head.z; rig.position.y = t.y;
+  vel.set(0, 0);
 }
 const ctrlFactory = new XRControllerModelFactory();
 const controllers = [0, 1].map((i) => {
@@ -452,12 +455,7 @@ const controllers = [0, 1].map((i) => {
   c.addEventListener('selectstart', () => { c.userData.aiming = true; line.visible = true; });
   c.addEventListener('selectend', () => {
     c.userData.aiming = false; line.visible = false; ring.visible = false;
-    const t = c.userData.target;
-    if (t) {
-      const xrCam = renderer.xr.getCamera(); xrCam.getWorldPosition(head);
-      rig.position.x += t.x - head.x; rig.position.z += t.z - head.z; rig.position.y = t.y;
-      vel.set(0, 0);
-    }
+    if (c.userData.target) teleportTo(c.userData.target);
   });
   c.addEventListener('connected', (e) => {
     c.userData.gamepad = e.data.gamepad;
@@ -546,7 +544,7 @@ addEventListener('pointerup', (e) => {
   drag = null;
 });
 addEventListener('pointermove', (e) => {
-  if (!drag || renderer.xr.isPresenting) return;
+  if (!drag || inXR()) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.moved += Math.abs(dx) + Math.abs(dy);
   drag.x = e.clientX; drag.y = e.clientY;
   yaw += dx * 0.004; pitch = THREE.MathUtils.clamp(pitch + dy * 0.004, -1.3, 1.3);
@@ -610,23 +608,30 @@ window.__walk = (pads, secs, step = 1 / 72) => {
   camera.getWorldPosition(head);
   return [head.x, rig.position.y, head.z];
 };
+window.__fakeXR = (on, local, yawDeg) => {          // local: head position in play space; yawDeg: head yaw (0 = -z)
+  fakeXR = on;
+  if (on) { camera.position.set(local[0], local[1], local[2]); camera.rotation.set(0, THREE.MathUtils.degToRad(yawDeg), 0, 'YXZ'); }
+};
+window.__teleport = (x, z) => { const p = navY(x, -z, rig.position.y); if (p !== null) teleportTo(new THREE.Vector3(x, p, -z)); return p !== null; };
+window.__pose = () => { camera.getWorldPosition(head); camera.getWorldQuaternion(tmpQ);
+  const e = new THREE.Euler().setFromQuaternion(tmpQ, 'YXZ'); return [head.x, -head.z, THREE.MathUtils.radToDeg(e.y)]; };
 window.__look = (deg) => { yaw = yawFor(deg); pitch = 0; camera.rotation.set(0, yaw, 0, 'YXZ'); };
 window.__head = () => { camera.getWorldPosition(head); return [head.x, rig.position.y, head.z]; };
 window.__env = (on) => stdMats.forEach((s) => { s.mat.uniforms.hasEnv.value = on && s.wantsEnv ? 1 : 0; });
 window.__goSpot = (i) => { goSpot(i); evNow = S.zones[zoneAt(rig.position)].exposure; wbNow = wbM(S.zones[zoneAt(rig.position)].wb); };
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
-  if (renderer.xr.isPresenting) updateControllers(dt); else if (simPads) updateControllers(dt); else desktopMove(dt);
+  if (inXR() || simPads) updateControllers(dt); else desktopMove(dt);
   adapt(dt);
   if (label.visible) {
     labelT -= dt; if (labelT <= 0) label.visible = false;
-    const xrCam = renderer.xr.getCamera(); xrCam.getWorldPosition(head); xrCam.getWorldQuaternion(tmpQ);
+    camera.getWorldPosition(head); camera.getWorldQuaternion(tmpQ);
     label.position.copy(head).add(new THREE.Vector3(0, -0.25, -1.1).applyQuaternion(tmpQ));
     label.quaternion.copy(tmpQ);
   }
   if (help3d.visible) {
     helpT -= dt; if (helpT <= 0) help3d.visible = false;
-    const xrCam = renderer.xr.getCamera(); xrCam.getWorldPosition(head); xrCam.getWorldQuaternion(tmpQ);
+    camera.getWorldPosition(head); camera.getWorldQuaternion(tmpQ);
     help3d.position.copy(head).add(new THREE.Vector3(0, 0.02, -1.0).applyQuaternion(tmpQ));
     help3d.quaternion.copy(tmpQ);
   }
