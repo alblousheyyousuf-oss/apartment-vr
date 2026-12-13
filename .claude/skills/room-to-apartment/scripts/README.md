@@ -15,11 +15,11 @@ output is a .blend they will open. Paths below are relative to this folder.
 | `audit_version.py` | After every version: PASS (0) / FIX (1: earlier new spaces changed, naming, collections) / STOP (2: unapproved or copied material, any change to the original room). Warns about instance candidates. | `python3 blender/audit_version.py P_v02.blend P_v03.blend --original P_v01.blend --json audit_v03.json [--allow-moved A,B]` |
 | `space_report.py` | Fast mode: one table for the single message - space, size, area, materials used, audit result. | `python3 blender/space_report.py P_v01.blend P_v09.blend report.md audit_v02.json ...` |
 | `render_preview.py` | Low-quality preview of one camera (uses the camera's exposure / white balance properties). | `python3 blender/render_preview.py P_v03.blend v03_<space>.png CAM_<NN>_<Space>_Perspective --res 960x540 --samples 16` |
-| `anim_tools.py` | Phase 6: shot timeline, ANIM_ cameras (36 mm, f/4, focus empty, roll 0, shift), exact Hermite ease keys, `trap`/`smooth` profiles, `move`, `yaw`, markers, shot table. | `import anim_tools as A` |
-| `verify_anim.py` | Every animation camera frame by frame: speed, turn, roll, ease frames, nearest geometry, inside test, markers. Pass the shot sheet's limits (its defaults are the first project's sheet). | `python3 blender/verify_anim.py P_v10.blend --max-speed <m/s> --max-turn <deg> --ease <frames>` |
+| `anim_tools.py` | Phase 6: shot timeline, ANIM_ cameras (sheet's lens and f-number, room's sensor, focus empty, roll 0, shift), exact Hermite ease keys, `trap`/`smooth` profiles, `move`, `yaw`, markers, shot table. | `import anim_tools as A` |
+| `verify_anim.py` | Every animation camera frame by frame: speed, turn, roll, ease frames, nearest geometry, inside test, markers. The shot sheet's limits are required; speeds use the scene's fps. | `python3 blender/verify_anim.py P_v10.blend --max-speed <m/s> --max-turn <deg> --ease <frames>` |
 | `storyboard.py` | First / middle / last still per shot (small, few samples: approval only). | `python3 blender/storyboard.py P_v10.blend sb/` |
 | `compose_storyboard.py` | Sheets with Arabic shot names from those stills. | `python3 blender/compose_storyboard.py sb/ storyboard.jpg shots.json` |
-| `render_animation.py` | For the user's GPU machine: presets preview_eevee / preview_cycles / final, motion blur, PNG per shot, vertical scene, resumes after a stop. | `blender -b P_v10.blend --python render_animation.py -- --preset final` |
+| `render_animation.py` | For the user's GPU machine: presets preview_eevee / preview_cycles / final (sample counts مثال من مشروع الشقة; `--samples`), the scene's fps (`--fps`), motion blur (`--shutter`), PNG per shot, vertical scene, resumes after a stop. | `blender -b P_v10.blend --python render_animation.py -- --preset final [--samples N]` |
 
 ## compat/ (when the user's Blender is older than the file)
 

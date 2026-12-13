@@ -145,15 +145,16 @@ design or the existing cameras; put everything new in one animation collection (
   its camera (`anim_tools.markers`), the range stored as `anim_range`.
 - Keys: Bezier with soft ease in and out, never an abrupt stop; slow ends for clean cuts (`anim_tools.trap` or
   `smooth`).
-- Use the sheet's numbers for fps, frames per shot, lens, eye height, speed and rotation limits, depth of field,
-  sensor (مثال من مشروع الشقة: 24 fps, 144 frames, ease 12 frames, max 0.4 m/s and 15 degrees, eye 1.45 m,
-  roll 0, shift not tilt, 36 mm sensor, f/4 on `FOCUS_XX` empties).
+- Use the sheet's numbers for fps (set `scene.render.fps`; the render and the check use it), frames per shot,
+  lens, eye height, speed and rotation limits, depth of field (`fstop=`; none = off), sensor (else the room's)
+  (مثال من مشروع الشقة: 24 fps, 144 frames, ease 12 frames, max 0.4 m/s and 15 degrees, eye 1.45 m, roll 0,
+  shift not tilt, 36 mm sensor, f/4 on `FOCUS_XX` empties).
 - Never inside a wall or furniture in any frame, and no object suddenly cutting the frame.
-- Vertical versions `ANIM_XX_V` (1080x1920) when asked, in a scene ending in `_Vertical`, reframed so the subject
+- Vertical versions `ANIM_XX_V` (portrait, مثال من مشروع الشقة: 1080x1920) when asked, in a scene ending in `_Vertical`, reframed so the subject
   stays centred.
 - Render settings in `render_animation.py`: preview (EEVEE on the user's GPU, or Cycles with few samples and
   denoise) and final (Cycles with more samples and denoise), light motion blur, PNG sequences per shot
-  (the sheet's values win).
+  (the sheet's values win: `--samples`, `--fps`, `--shutter`).
 
 Before sending: `verify_anim.py` with the sheet's limits (`--max-speed`, `--max-turn`, `--ease`) until every
 shot is OK, then `storyboard.py` + `compose_storyboard.py` (first, middle and last frame per shot) as the

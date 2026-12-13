@@ -23,7 +23,8 @@ RENDER_SCRIPT = _a[2] if len(_a) > 2 else None
 bpy.ops.wm.open_mainfile(filepath=SRC)
 
 # Measured in Blender 5.3 (sun light on a white diffuse plane, EXR, ratio to a 6500K-off light):
-# the RGB multiplier that Light.use_temperature applies on top of Light.color.
+# the RGB multiplier that Light.use_temperature applies on top of Light.color. The three temperatures are
+# مثال من مشروع الشقة (the ones its lights used); any other temperature uses the Planckian formula in temp_rgb().
 TEMP_RGB = {2700: (1.93508, 0.80353, 0.19172),
             3000: (1.77084, 0.84429, 0.27222),
             5400: (1.15654, 0.96954, 0.84313)}

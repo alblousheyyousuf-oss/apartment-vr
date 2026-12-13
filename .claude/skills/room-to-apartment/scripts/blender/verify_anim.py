@@ -1,11 +1,12 @@
 """Frame-by-frame check of every animation camera (objects with the custom property 'anim_range').
 
-    python3 verify_anim.py <file.blend> [--max-speed 0.4] [--max-turn 15] [--ease 12] [--clearance 0.25]
+    python3 verify_anim.py <file.blend> --max-speed <m/s> --max-turn <deg> --ease <frames> [--clearance 0.25]
                            [--skip REGEX] [--rest previous.blend OBJ1,OBJ2]
 
 Per shot: frames, lens, peak speed (m/s), total turn (deg), worst pitch from level and roll, share of the
 travel inside the first/last --ease frames, nearest geometry over the whole move and any frame where the camera
-is inside a mesh. Each rule is marked OK/!!. --rest checks that design objects that only move inside one shot
+is inside a mesh. Each rule is marked OK/!!. The three limits come from the shot sheet and are required
+(مثال من مشروع الشقة: --max-speed 0.4 --max-turn 15 --ease 12); speeds use the scene's fps. --rest checks that design objects that only move inside one shot
 (a door, a sliding pane) are back at their rest pose outside it.
 """
 import re
@@ -23,9 +24,16 @@ def opt(k, d):
     return type(d)(a[a.index(k) + 1]) if k in a else d
 
 
+def need(k, kind):
+    if k not in a:
+        sys.exit('verify_anim: give the shot sheet\'s %s (مثال من مشروع الشقة: --max-speed 0.4 --max-turn 15 --ease 12)' % k)
+    return kind(a[a.index(k) + 1])
+
+
 BLEND = a[0]
-VMAX, TURN, EASE, CLEAR = opt('--max-speed', 0.4), opt('--max-turn', 15.0), opt('--ease', 12), opt('--clearance', 0.25)
-SKIP = re.compile(opt('--skip', r'^(Exterior|ANIM_|FOCUS_|EEVEE_)'))
+VMAX, TURN, EASE = need('--max-speed', float), need('--max-turn', float), need('--ease', int)
+CLEAR = opt('--clearance', 0.25)
+SKIP = re.compile(opt('--skip', r'^(Exterior|ANIM_|FOCUS_|EEVEE_)'))   # Exterior: مثال من مشروع الشقة (its outside objects)
 rest = {}
 if '--rest' in a:
     i = a.index('--rest')
