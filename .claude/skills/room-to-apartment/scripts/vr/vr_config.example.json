@@ -1,0 +1,257 @@
+{
+  "_about": "مثال من مشروع الشقة: every value below is the two-bedroom apartment's. Copy this file to your project folder as vr_config.json and replace them with your project's (config_helpers.py prints spots, looks and material candidates from your .blend). Coordinates are Blender metres (x, y); angles in degrees with 0 = +X, 90 = +Y.",
+  "title": "الشقة",
+  "blend": "Apartment_v10.blend",
+  "style": "analysis/style.json",
+  "_style": "style.json from analyze_design.py: fills zone_height, probe_height and white_balance_tint when they are left out",
+  "scene": "Apartment",
+  "remove_scenes": [
+    "Apartment_Vertical"
+  ],
+  "work": "vr/work",
+  "site": "vr/site",
+  "test_site": "vr/site_test",
+  "repo": "apartment-vr",
+  "package": "Apartment_v10_VR_Quest3.zip",
+  "denoise_python": "/opt/blenv/bpy42/bin/python",
+  "glb": "model.glb",
+  "exterior_prefix": "Exterior",
+  "ground_object": "Exterior_Ground_Haze",
+  "floor_z": 0.0,
+  "ceiling_cut_z": 2.965,
+  "_zones": "name, x0, x1, y0, y1, exposure EV, white balance K [, zone top z]: the look approved per space in its still camera (config_helpers.py looks)",
+  "zones": [
+    [
+      "master_bedroom",
+      0.0,
+      5.0,
+      0.0,
+      6.0,
+      0.0,
+      4250
+    ],
+    [
+      "ensuite",
+      0.0,
+      3.0,
+      -2.8,
+      -0.2,
+      1.3,
+      3600
+    ],
+    [
+      "master_lobby",
+      3.2,
+      5.0,
+      -2.8,
+      -0.2,
+      1.8,
+      3600
+    ],
+    [
+      "open_plan",
+      5.2,
+      9.8,
+      -2.8,
+      6.0,
+      0.0,
+      4250
+    ],
+    [
+      "entry",
+      10.0,
+      11.6,
+      -2.8,
+      1.8,
+      0.4,
+      4250
+    ],
+    [
+      "guest_bath",
+      11.8,
+      13.8,
+      -2.8,
+      -0.4,
+      1.3,
+      3600
+    ],
+    [
+      "storage",
+      11.8,
+      13.8,
+      -0.2,
+      1.8,
+      1.3,
+      3600
+    ],
+    [
+      "bedroom2",
+      10.0,
+      13.8,
+      2.0,
+      6.0,
+      0.0,
+      4250
+    ],
+    [
+      "balcony",
+      5.6,
+      9.4,
+      6.2,
+      8.0,
+      0.0,
+      4250,
+      3.0
+    ]
+  ],
+  "zone_height": 2.8,
+  "probe_height": 1.45,
+  "white_balance_tint": 3.0,
+  "_view": "optional view_transform / look; by default read from the .blend scene",
+  "_spots": "viewing spots for the room buttons and A/X B/Y: name, x, y, facing",
+  "spots": [
+    [
+      "المدخل",
+      10.8,
+      -2.25,
+      90
+    ],
+    [
+      "الصالة",
+      8.9,
+      2.3,
+      150
+    ],
+    [
+      "المطبخ",
+      8.6,
+      0.35,
+      -110
+    ],
+    [
+      "الطعام",
+      5.9,
+      0.3,
+      20
+    ],
+    [
+      "البلكونة",
+      7.5,
+      7.0,
+      -90
+    ],
+    [
+      "غرفة النوم الرئيسية",
+      3.9,
+      3.1,
+      180
+    ],
+    [
+      "ردهة الماستر",
+      4.7,
+      -1.6,
+      180
+    ],
+    [
+      "الحمام الرئيسي",
+      1.8,
+      -1.85,
+      90
+    ],
+    [
+      "غرفة النوم الثانية",
+      11.3,
+      2.7,
+      70
+    ],
+    [
+      "حمام الضيوف",
+      12.7,
+      -2.1,
+      100
+    ],
+    [
+      "المخزن والغسيل",
+      12.6,
+      0.2,
+      90
+    ]
+  ],
+  "_doors": "hinged door leaves to open for walking, with a point inside the room each should swing into; the script picks 90-60 degrees without collisions",
+  "hinged_doors": [
+    [
+      "Door_Leaf",
+      [
+        2.5,
+        3.0
+      ]
+    ],
+    [
+      "Bedroom2_Door_Leaf",
+      [
+        11.9,
+        4.0
+      ]
+    ],
+    [
+      "EnSuite_Door_Leaf",
+      [
+        1.5,
+        -1.5
+      ]
+    ],
+    [
+      "GuestBath_Door_Leaf",
+      [
+        12.8,
+        -1.6
+      ]
+    ],
+    [
+      "Storage_Door_Leaf",
+      [
+        12.8,
+        0.8
+      ]
+    ]
+  ],
+  "pose_from_frame": [
+    [
+      "Living_SlidingDoor_Glass_2",
+      1100
+    ]
+  ],
+  "hinge_rotations": [
+    [
+      "ANIM_04_HiddenDoor_Hinge",
+      -80
+    ]
+  ],
+  "rest_frame": 1,
+  "special_materials": {
+    "M_Glass_Architectural": "glass",
+    "M_Mirror_Silver": "mirror",
+    "M_Exterior_Backplate": "backplate"
+  },
+  "opacity": {
+    "M_Curtain_Sheer_Voile": 0.6,
+    "M_Chair_Mesh_Black": 0.8,
+    "M_Glass_Architectural": 0.1
+  },
+  "measure_albedo_prefix": "M_Paint_",
+  "fallback_material": "M_Paint_WarmGrey_Matte",
+  "exclude_objects": [
+    "Exterior_Backplate_Ortho"
+  ],
+  "tri_cap": 14000,
+  "lightmap_size": 2048,
+  "albedo_size": 4096,
+  "backplate_strength": 2.0,
+  "compare_cameras": [
+    "CAM_04_Living_Perspective",
+    "CAM_05_Kitchen_Perspective",
+    "CAM_06_EnSuite_Perspective",
+    "CAM_08_Bedroom2_Perspective",
+    "CAM_09_Balcony_Perspective"
+  ]
+}

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<script>(function(){var PV=1;fetch("version.json",{cache:"no-store"}).then(function(r){return r.json()}).then(function(v){if(v&&v.version>PV&&location.search.indexOf("v="+v.version)<0){location.replace(location.pathname+"?v="+v.version)}}).catch(function(){})})();</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>جولة الواقع الافتراضي</title>
+<meta name="claude:search" content="A walkable 3D interior tour made for Meta Quest 3 virtual reality and also viewable on a phone or computer. Visitors drag to look around, tap room buttons to jump between rooms, or enter VR on a headset and walk with the controller sticks. Baked lighting that matches the final renders. Also called a VR walkthrough or virtual home viewing.">
+<style>
+:root{--bg:#0e0d0c;--ink:#f3efe8;--mute:#a59d92;--acc:#d9b27c}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow:hidden}
+canvas{display:block;touch-action:none}
+#ui{position:fixed;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between}
+#top{padding:16px 20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:linear-gradient(#0e0d0ccc,#0e0d0c00)}
+#top h1{font-size:20px;margin:0;font-weight:600}
+#top span{color:var(--mute);font-size:14px}
+#spots{pointer-events:auto;display:flex;gap:8px;overflow-x:auto;padding:12px 16px 18px;background:linear-gradient(#0e0d0c00,#0e0d0ccc)}
+#spots button{flex:none;min-height:44px;padding:8px 14px;border-radius:22px;border:1px solid #ffffff33;background:#ffffff14;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+#spots button.on{background:var(--acc);color:#1b150e;border-color:var(--acc)}
+#vr{pointer-events:auto;min-height:48px;padding:10px 22px;border-radius:24px;border:0;background:var(--acc);color:#1b150e;font:inherit;font-weight:700;font-size:17px;cursor:pointer;margin-inline-start:auto}
+#vr[disabled]{background:#ffffff22;color:var(--mute);cursor:default}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:5}
+#load div{width:min(360px,80vw);text-align:center}
+#bar{height:6px;border-radius:3px;background:#ffffff1a;overflow:hidden;margin:14px 0 8px}
+#bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+#help{color:var(--mute);font-size:14px;padding:0 20px 6px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="load"><div><div style="font-size:22px;font-weight:600">جولة الواقع الافتراضي</div><div id="bar"><i></i></div><div id="lt" style="color:#a59d92;font-size:14px">جاري التحميل…</div></div></div>
+<script>if(location.protocol==='file:'){document.getElementById('bar').style.display='none';document.getElementById('lt').textContent='الجولة ما تشتغل لما تفتح index.html مباشرة من الجهاز، لأن المتصفح يمنع الصفحة من قراءة ملفاتها. ارفع المجلد على رابط https (مثل GitHub Pages) وافتحها من الرابط.';}</script>
+<div id="ui">
+  <div id="top"><h1>الجولة</h1><small id="ver" style="color:#a59d92;font-size:12px">v1</small><span id="room"></span><button id="vr" disabled>جاري التحقق من النظارة…</button></div>
+  <div>
+    <div id="help">اسحب للنظر حولك (بالماوس أو بإصبعك) واختر الغرفة من الأزرار. بالكمبيوتر: W A S D للمشي ودبل كليك على الأرض للانتقال. في النظارة: العصا اليسار للمشي، العصا اليمين للدوران، الزناد للانتقال السريع، وزر A أو X للغرفة التالية.</div>
+    <div id="spots"></div>
+  </div>
+</div>
+<script type="importmap">
+{"imports":{
+ "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+ "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+ "three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.8.3/build/index.module.js"}}
+</script>
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>
