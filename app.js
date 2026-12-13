@@ -26,6 +26,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0e0d0c);
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 400);
 const rig = new THREE.Group();
+const VERSION = 4;
 let fakeXR = false;                                  // test harness: behave as in VR with the camera as the tracked head
 const inXR = () => renderer.xr.isPresenting || fakeXR;
 rig.add(camera);
@@ -377,6 +378,7 @@ function obstacle(x, z, floor, dx, dz, reach) {    // nearest obstacle distance 
   return best;
 }
 const vel = new THREE.Vector2();
+const diag = { ix: 0, iy: 0, d: Infinity, go: 0, note: '' };
 const fwdV = new THREE.Vector3(), headQ = new THREE.Quaternion();
 // move the body by (mx, mz) in world space, stopping BODY_R short of obstacles and sliding along them
 function moveBody(mx, mz) {
@@ -389,6 +391,7 @@ function moveBody(mx, mz) {
     const dx = mx / l, dz = mz / l;
     const d = obstacle(head.x, head.z, floor, dx, dz, l + BODY_R + 0.05);
     let go = Math.min(l, Math.max(0, d - BODY_R));
+    if (attempt === 0) { diag.d = d; diag.go = go; diag.note = go > 1e-5 ? 'ok' : 'blocked'; }
     if (go > 1e-5) {
       const ny = navY(head.x + dx * go, head.z + dz * go, floor);
       if (ny !== null && ny - floor < STEP_UP && floor - ny < 0.5) {
@@ -396,6 +399,7 @@ function moveBody(mx, mz) {
         head.x += dx * go; head.z += dz * go; floor = ny;
       } else {
         go = 0;                                      // no floor there: treat the edge like a wall
+        if (attempt === 0) diag.note = 'no floor';
         hitN.set(-dx, 0, -dz);
         if (d === Infinity) {                        // open edge: slide along whichever axis still has floor
           const sx = navY(head.x + mx, head.z, floor), sz = navY(head.x, head.z + mz, floor);
@@ -477,7 +481,8 @@ function readPads() {
     if (!gp) continue;
     const ax = gp.axes.length >= 4 ? [gp.axes[2], gp.axes[3]] : [gp.axes[0] || 0, gp.axes[1] || 0];
     out.push({ c, hand: c.userData.hand, axes: ax,
-      a: !!(gp.buttons[4] && gp.buttons[4].pressed), b: !!(gp.buttons[5] && gp.buttons[5].pressed) });
+      a: !!(gp.buttons[4] && gp.buttons[4].pressed), b: !!(gp.buttons[5] && gp.buttons[5].pressed),
+      click: !!(gp.buttons[3] && gp.buttons[3].pressed), n: gp.axes.length, map: gp.mapping });
   }
   return out;
 }
@@ -505,13 +510,36 @@ function updateControllers(dt) {
       if (Math.abs(p.axes[0]) > 0.7 && st.turnReady !== false) { st.turnReady = false; snapTurn(-Math.sign(p.axes[0]) * Math.PI / 6); }
       else if (Math.abs(p.axes[0]) < 0.3) st.turnReady = true;
     }
-    const prev = st.btn || [false, false];
+    const prev = st.btn || [false, false, false];
     if (p.a && !prev[0]) goSpot(spotIdx + 1);
     if (p.b && !prev[1]) goSpot(spotIdx - 1);
-    st.btn = [p.a, p.b];
+    if (p.click && !prev[2]) { dbg3d.visible = !dbg3d.visible; dbgT = 0; }     // press a stick: diagnostics on/off
+    st.btn = [p.a, p.b, !!p.click];
   }
   const m = Math.hypot(ix, iy); if (m > 1) { ix /= m; iy /= m; }
+  diag.ix = ix; diag.iy = iy;
   walk(dt, ix, iy);
+  if (dbg3d.visible && (dbgT -= dt) <= 0) { dbgT = 0.2; drawDiag(pads); }
+}
+
+// diagnostics panel: what the controllers report and why a step was refused
+const dbgCanvas = document.createElement('canvas'); dbgCanvas.width = 1024; dbgCanvas.height = 400;
+const dbgTex = new THREE.CanvasTexture(dbgCanvas); dbgTex.colorSpace = THREE.SRGBColorSpace;
+const dbg3d = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.3125), new THREE.MeshBasicMaterial({ map: dbgTex, transparent: true, depthTest: false, toneMapped: false }));
+dbg3d.renderOrder = 11; dbg3d.visible = false; scene.add(dbg3d);
+let dbgT = 0;
+function drawDiag(pads) {
+  const c = dbgCanvas.getContext('2d');
+  c.clearRect(0, 0, 1024, 400); c.fillStyle = 'rgba(0,0,0,0.8)'; c.fillRect(0, 0, 1024, 400);
+  c.fillStyle = '#b8f28c'; c.font = '30px monospace'; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.direction = 'ltr';
+  camera.getWorldPosition(head);
+  const f = (v) => (v >= 0 ? '+' : '') + v.toFixed(2);
+  const lines = ['v' + VERSION + '  controllers: ' + pads.length + '  zone: ' + S.zones[zoneNow < 0 ? 0 : zoneNow].name,
+    ...pads.map((p) => p.hand + '  stick ' + f(p.axes[0]) + ' ' + f(p.axes[1]) + '  A/X ' + (+p.a) + ' B/Y ' + (+p.b) + '  axes ' + p.n + ' ' + (p.map || '-')),
+    'head ' + f(head.x) + ' ' + f(-head.z) + '  floor ' + f(rig.position.y),
+    'input ' + f(diag.ix) + ' ' + f(diag.iy) + '  obstacle ' + (diag.d === Infinity ? 'none' : diag.d.toFixed(2)) + '  step ' + diag.go.toFixed(3) + '  ' + diag.note];
+  lines.forEach((l, i) => c.fillText(l, 24, 56 + i * 64));
+  dbgTex.needsUpdate = true;
 }
 
 // in-VR help card, shown for a few seconds after entering VR
@@ -529,7 +557,9 @@ function showHelp() {
   c.fillText('العصا اليسار: امشِ في الاتجاه اللي تشوفه', 512, 70);
   c.fillText('العصا اليمين: يمين ويسار للدوران', 512, 140);
   c.font = '500 40px "IBM Plex Sans Arabic", system-ui, sans-serif'; c.fillStyle = '#d9b27c';
-  c.fillText('الزناد: انتقال سريع  ·  A / X: الغرفة التالية', 512, 218);
+  c.fillText('الزناد: انتقال سريع  ·  A / X: الغرفة التالية', 512, 210);
+  c.font = '400 28px "IBM Plex Sans Arabic", system-ui, sans-serif'; c.fillStyle = '#a59d92';
+  c.fillText('نسخة ' + VERSION + '  ·  اضغط العصا لفحص الكنترولر', 512, 262);
   helpTex.needsUpdate = true; help3d.visible = true; helpT = 9;
 }
 
@@ -628,6 +658,11 @@ renderer.setAnimationLoop(() => {
     camera.getWorldPosition(head); camera.getWorldQuaternion(tmpQ);
     label.position.copy(head).add(new THREE.Vector3(0, -0.25, -1.1).applyQuaternion(tmpQ));
     label.quaternion.copy(tmpQ);
+  }
+  if (dbg3d.visible) {
+    camera.getWorldPosition(head); camera.getWorldQuaternion(tmpQ);
+    dbg3d.position.copy(head).add(new THREE.Vector3(0, -0.32, -0.9).applyQuaternion(tmpQ));
+    dbg3d.quaternion.copy(tmpQ);
   }
   if (help3d.visible) {
     helpT -= dt; if (helpT <= 0) help3d.visible = false;
